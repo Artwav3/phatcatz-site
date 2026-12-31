@@ -3,8 +3,8 @@ name: Import source
 on:
   workflow_dispatch:
     inputs:
-      archive_url:
-        description: Source archive URL
+      archive_urls:
+        description: Newline-separated source archive URLs
         required: true
         type: string
 
@@ -20,11 +20,17 @@ jobs:
           fetch-depth: 0
       - name: Unpack source
         env:
-          ARCHIVE_URL: ${{ inputs.archive_url }}
+          ARCHIVE_URLS: ${{ inputs.archive_urls }}
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 --retry-delay 2 "$ARCHIVE_URL" -o /tmp/source.zip
-          unzip -q -o /tmp/source.zip -d .
+          i=0
+          while IFS= read -r url; do
+            url="$(printf '%s' "$url" | tr -d '\r')"
+            [ -z "$url" ] && continue
+            i=$((i+1))
+            curl -fsSL --retry 4 --retry-delay 3 "$url" -o "/tmp/source-$i.zip"
+            unzip -q -o "/tmp/source-$i.zip" -d .
+          done <<< "$ARCHIVE_URLS"
           rm -f .github/workflows/import-source.yml
       - name: Commit and push
         run: |
